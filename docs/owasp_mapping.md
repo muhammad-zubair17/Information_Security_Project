@@ -23,3 +23,8 @@
 | Custody-bound key (HKDF of master + custodian DH + case ID), rotated on handover | Confidentiality | Broken Access Control | app/security/confidentiality.py |
 | Private keys encrypted at rest with scrypt, unlocked in RAM only per session | Confidentiality | Cryptographic Failures | app/security/keystore.py, app/seed.py |
 | Vetted libraries only, no home-made cipher | Confidentiality | Cryptographic Failures | requirements.txt |
+| Merkle tree over 64 KiB chunks, tamper check names the exact chunk | Integrity | Software and Data Integrity Failures | app/security/integrity.py |
+| Dual hashing: SHA-256 and SHA3-512 over every file | Integrity | Cryptographic Failures | app/security/integrity.py |
+| Leaf/node domain separation, no duplicate-leaf padding | Integrity | Software and Data Integrity Failures | app/security/integrity.py |
+| Stored fingerprint checked for self-consistency | Integrity | Software and Data Integrity Failures | app/security/integrity.py |
+| Constant-time hash comparison | Integrity | Cryptographic Failures | app/security/integrity.py |
