@@ -6,6 +6,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from .db import get_db
 from .security.events import log_event
 from .security.throttle import rate_limit
+from cryptography.exceptions import InvalidTag
+from .security import keystore
+from .security.confidentiality import unlock_private_key
 
 bp = Blueprint("auth", __name__)
 
@@ -112,15 +115,28 @@ def login():
     session.clear()              # drop any old session data (anti session fixation)
     session["uid"] = row["id"]
     session.permanent = True     # uses the 15 minute lifetime from config
+
+    # SECURITY: unlock this user's private key with the password they just typed
+    # and keep it in server RAM only until the session expires. The DB holds just
+    # the encrypted key, so a stolen database cannot decrypt evidence.
+    # Confidentiality | OWASP: Cryptographic Failures.
+    kr = conn.execute("SELECT enc_private_key FROM user_keys WHERE user_id = ?",
+                      (row["id"],)).fetchone()
+    if kr:
+        try:
+            keystore.put(row["id"], unlock_private_key(kr["enc_private_key"], password),
+                         int(current_app.config["PERMANENT_SESSION_LIFETIME"].total_seconds()))
+        except InvalidTag:
+            log_event("key_unlock_failed", "critical", "Private key could not be unlocked", username)
     log_event("login_ok", "info", "Login successful", username)
     return jsonify(username=row["username"], role=row["role"])
 
 
 @bp.post("/logout")
 def logout():
+    keystore.drop(session.get("uid"))   # wipe the private key from RAM
     session.clear()
     return jsonify(ok=True)
-
 
 @bp.get("/me")
 @login_required

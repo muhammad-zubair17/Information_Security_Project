@@ -24,6 +24,13 @@ CREATE TABLE IF NOT EXISTS events (
     ip       TEXT,
     message  TEXT NOT NULL
 );
+
+-- Each user's keypair. The private key is stored ENCRYPTED under their password.
+CREATE TABLE IF NOT EXISTS user_keys (
+    user_id         INTEGER PRIMARY KEY REFERENCES users(id),
+    public_key      BLOB NOT NULL,
+    enc_private_key BLOB NOT NULL
+);
 """
 
 
