@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evidence Locker</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</head>
+<body>
+<header>
+  <h1>Evidence Locker</h1>
+  <span id="identity"></span>
+  <button id="logout" hidden>Sign out</button>
+</header>
+
+<main>
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section id="loginPanel">
+    <h2>Sign in</h2>
+    <form id="loginForm">
+      <label>Username <input id="username" autocomplete="username" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <button>Sign in</button>
+    </form>
+  </section>
+
+  <div id="workspace" hidden>
+    <section id="uploadPanel" hidden>
+      <h2>Upload evidence</h2>
+      <form id="uploadForm">
+        <label>Case ID <input name="case_id" maxlength="100" required></label>
+        <label>Evidence file <input name="file" type="file" required></label>
+        <button>Upload</button>
+      </form>
+    </section>
+
+    <section id="itemsPanel" hidden>
+      <div class="heading"><h2>Evidence</h2><button id="refresh">Refresh</button></div>
+      <label>Select an item <select id="items"></select></label>
+      <p id="itemDetails"></p>
+      <div class="actions">
+        <button id="timeline">Show timeline</button>
+        <button id="repair" hidden>Verify and repair selected item</button>
+      </div>
+      <pre id="itemResult" hidden></pre>
+    </section>
+
+    <section id="requestPanel" hidden>
+      <h2>Custody request</h2>
+      <p>Select an item you hold. Start a request, then give its request text to the approvers.</p>
+      <label>New custodian username (handover only) <input id="receiver"></label>
+      <div class="actions">
+        <button id="startDownload">Request download</button>
+        <button id="startHandover">Request handover</button>
+      </div>
+      <label>Request to share <textarea id="outgoing" readonly></textarea></label>
+      <label>Returned approvals, one per line <textarea id="approvals"></textarea></label>
+      <button id="complete">Complete request</button>
+    </section>
+
+    <section id="approvePanel" hidden>
+      <h2>Review a request</h2>
+      <label>Paste request <textarea id="incoming"></textarea></label>
+      <button id="preview">Review details</button>
+      <pre id="previewResult" hidden></pre>
+      <div class="actions">
+        <button id="approve" hidden>Approve as official</button>
+        <button id="accept" hidden>Accept as receiver</button>
+      </div>
+      <label>Approval to return to custodian <textarea id="approvalOutput" readonly></textarea></label>
+    </section>
+
+    <section id="verifyPanel" hidden>
+      <h2>Integrity and availability</h2>
+      <button id="verifyAll">Verify everything</button>
+      <pre id="verifyResult" hidden></pre>
+    </section>
+
+    <section id="eventsPanel" hidden>
+      <h2>Live security console</h2>
+      <p>Latest 50 events. Refreshes every 10 seconds.</p>
+      <pre id="events"></pre>
+    </section>
+  </div>
+</main>
+</body>
+</html>

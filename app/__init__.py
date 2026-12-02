@@ -44,7 +44,8 @@ def create_app(overrides=None):
     app.register_blueprint(auth_bp)
     from .routes.evidence import bp as evidence_bp
     app.register_blueprint(evidence_bp)
-
+    from .routes.dashboard import bp as dashboard_bp
+    app.register_blueprint(dashboard_bp)
     @app.route("/health")
     def health():
         return jsonify(status="ok", secure_mode=app.config["SECURE_MODE"])

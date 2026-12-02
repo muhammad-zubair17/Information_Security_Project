@@ -37,3 +37,6 @@
 | Serialised ledger writes (BEGIN IMMEDIATE) | Integrity | Insecure Design | app/security/ledger.py || Systematic 3-of-5 Reed-Solomon shards, per-shard verification, reconstruction and repair | Availability | Insecure Design | app/security/availability.py |
 | Two distinct approvals per download or handover, expiring single-use request | Confidentiality | Broken Access Control | app/routes/evidence.py |
 | Signed evidence metadata and atomic custody updates | Integrity | Software and Data Integrity Failures | app/routes/evidence.py |
+| Role-filtered evidence listing and restricted security event console | Confidentiality | Broken Access Control | app/routes/dashboard.py |
+| Signed request preview identifies the file, requester and proposed receiver before approval | Integrity | Insecure Design | app/routes/dashboard.py |
+| Supervisor verification checks the ledger, evidence records, ciphertext and shard health | Integrity + Availability | Software and Data Integrity Failures | app/routes/dashboard.py |
