@@ -34,4 +34,4 @@
 | Supervisor-signed Merkle checkpoints detect truncation and history rewrite | Integrity | Software and Data Integrity Failures | app/security/ledger.py |
 | Verification names the exact bad entry and reason | Integrity | Logging and Monitoring Failures | app/security/ledger.py |
 | Signing keys encrypted at rest, unlocked in RAM only per session | Integrity | Cryptographic Failures | app/security/signing.py |
-| Serialised ledger writes (BEGIN IMMEDIATE) | Integrity | Insecure Design | app/security/ledger.py |
+| Serialised ledger writes (BEGIN IMMEDIATE) | Integrity | Insecure Design | app/security/ledger.py || Systematic 3-of-5 Reed-Solomon shards, per-shard verification, reconstruction and repair | Availability | Insecure Design | app/security/availability.py |
