@@ -32,3 +32,12 @@ class Config:
     # SECURITY: reject oversized requests before reading them (10 MB).
     # Availability | OWASP: Insecure Design.
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024
+    
+    # SECURITY: brute force limits. 5 wrong passwords locks the account for 2 minutes.
+    # Availability + Confidentiality | OWASP: Authentication Failures.
+    MAX_FAILED_LOGINS = 5
+    LOCKOUT_SECONDS = 120
+
+    # SECURITY: per-IP request budget across the whole app (requests per minute).
+    # Availability | OWASP: Insecure Design.
+    GLOBAL_LIMIT = 300
