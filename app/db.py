@@ -31,6 +31,36 @@ CREATE TABLE IF NOT EXISTS user_keys (
     public_key      BLOB NOT NULL,
     enc_private_key BLOB NOT NULL
 );
+
+-- Ed25519 signing keypair per user (private key encrypted under the password).
+CREATE TABLE IF NOT EXISTS sign_keys (
+    user_id         INTEGER PRIMARY KEY REFERENCES users(id),
+    public_key      BLOB NOT NULL,
+    enc_private_key BLOB NOT NULL
+);
+
+-- Tamper-evident custody ledger (hash chain, each entry signed).
+CREATE TABLE IF NOT EXISTS ledger (
+    seq        INTEGER PRIMARY KEY,
+    ts         INTEGER NOT NULL,              -- milliseconds
+    case_id    TEXT NOT NULL DEFAULT '',
+    action     TEXT NOT NULL,
+    actor      TEXT NOT NULL,
+    payload    TEXT NOT NULL,                 -- canonical JSON
+    prev_hash  TEXT NOT NULL,
+    entry_hash TEXT NOT NULL,
+    sig        TEXT NOT NULL
+);
+
+-- Supervisor-signed Merkle roots over the ledger.
+CREATE TABLE IF NOT EXISTS checkpoints (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    upto_seq    INTEGER NOT NULL,
+    merkle_root TEXT NOT NULL,
+    ts          INTEGER NOT NULL,
+    supervisor  TEXT NOT NULL,
+    sig         TEXT NOT NULL
+);
 """
 
 

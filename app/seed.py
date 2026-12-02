@@ -1,6 +1,7 @@
 from werkzeug.security import generate_password_hash
 from .db import get_db
 from .security.confidentiality import generate_user_keys
+from .security.signing import generate_sign_keys
 
 DEMO_USERS = {
     "investigator1": "investigator",
@@ -12,7 +13,7 @@ DEMO_USERS = {
 
 
 def seed_users(app, passwords):
-    """Create (or reset and unlock) the demo users and their keypairs.
+    """Create (or reset and unlock) the demo users and their two keypairs.
 
     SECURITY: only salted password HASHES and password-ENCRYPTED private keys are
     stored. NOTE: re-running this replaces keypairs, so do it before real evidence
@@ -35,5 +36,12 @@ def seed_users(app, passwords):
                 "ON CONFLICT(user_id) DO UPDATE SET public_key = excluded.public_key, "
                 "enc_private_key = excluded.enc_private_key",
                 (uid, pub, enc),
+            )
+            spub, senc = generate_sign_keys(passwords[username])
+            conn.execute(
+                "INSERT INTO sign_keys (user_id, public_key, enc_private_key) VALUES (?, ?, ?) "
+                "ON CONFLICT(user_id) DO UPDATE SET public_key = excluded.public_key, "
+                "enc_private_key = excluded.enc_private_key",
+                (uid, spub, senc),
             )
         conn.commit()

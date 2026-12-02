@@ -28,3 +28,10 @@
 | Leaf/node domain separation, no duplicate-leaf padding | Integrity | Software and Data Integrity Failures | app/security/integrity.py |
 | Stored fingerprint checked for self-consistency | Integrity | Software and Data Integrity Failures | app/security/integrity.py |
 | Constant-time hash comparison | Integrity | Cryptographic Failures | app/security/integrity.py |
+| Hash-chained custody ledger (each entry includes previous hash) | Integrity | Software and Data Integrity Failures | app/security/ledger.py |
+| Ed25519 signature on every ledger entry | Integrity | Software and Data Integrity Failures | app/security/ledger.py |
+| Handover needs sender AND receiver signatures, refused otherwise | Integrity | Broken Access Control | app/security/ledger.py |
+| Supervisor-signed Merkle checkpoints detect truncation and history rewrite | Integrity | Software and Data Integrity Failures | app/security/ledger.py |
+| Verification names the exact bad entry and reason | Integrity | Logging and Monitoring Failures | app/security/ledger.py |
+| Signing keys encrypted at rest, unlocked in RAM only per session | Integrity | Cryptographic Failures | app/security/signing.py |
+| Serialised ledger writes (BEGIN IMMEDIATE) | Integrity | Insecure Design | app/security/ledger.py |

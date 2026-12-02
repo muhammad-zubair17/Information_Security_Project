@@ -9,6 +9,7 @@ from .security.throttle import rate_limit
 from cryptography.exceptions import InvalidTag
 from .security import keystore
 from .security.confidentiality import unlock_private_key
+from .security.signing import unlock_sign_key
 
 bp = Blueprint("auth", __name__)
 
@@ -116,18 +117,23 @@ def login():
     session["uid"] = row["id"]
     session.permanent = True     # uses the 15 minute lifetime from config
 
-    # SECURITY: unlock this user's private key with the password they just typed
-    # and keep it in server RAM only until the session expires. The DB holds just
-    # the encrypted key, so a stolen database cannot decrypt evidence.
-    # Confidentiality | OWASP: Cryptographic Failures.
-    kr = conn.execute("SELECT enc_private_key FROM user_keys WHERE user_id = ?",
-                      (row["id"],)).fetchone()
-    if kr:
-        try:
-            keystore.put(row["id"], unlock_private_key(kr["enc_private_key"], password),
-                         int(current_app.config["PERMANENT_SESSION_LIFETIME"].total_seconds()))
-        except InvalidTag:
-            log_event("key_unlock_failed", "critical", "Private key could not be unlocked", username)
+    # SECURITY: unlock this user's two private keys (encryption + signing) with the
+    # password they just typed and keep them in server RAM only until the session
+    # expires. The DB holds just the encrypted keys, so a stolen database cannot
+    # decrypt evidence or forge signatures. Confidentiality + Integrity |
+    # OWASP: Cryptographic Failures.
+    ttl = int(current_app.config["PERMANENT_SESSION_LIFETIME"].total_seconds())
+    for kind, sql, unlock in (
+        ("box", "SELECT enc_private_key FROM user_keys WHERE user_id = ?", unlock_private_key),
+        ("sign", "SELECT enc_private_key FROM sign_keys WHERE user_id = ?", unlock_sign_key),
+    ):
+        kr = conn.execute(sql, (row["id"],)).fetchone()
+        if kr:
+            try:
+                keystore.put(row["id"], unlock(kr["enc_private_key"], password), ttl, kind)
+            except InvalidTag:
+                log_event("key_unlock_failed", "critical",
+                          f"{kind} key could not be unlocked", username)
     log_event("login_ok", "info", "Login successful", username)
     return jsonify(username=row["username"], role=row["role"])
 
