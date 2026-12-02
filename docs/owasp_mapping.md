@@ -40,3 +40,4 @@
 | Role-filtered evidence listing and restricted security event console | Confidentiality | Broken Access Control | app/routes/dashboard.py |
 | Signed request preview identifies the file, requester and proposed receiver before approval | Integrity | Insecure Design | app/routes/dashboard.py |
 | Supervisor verification checks the ledger, evidence records, ciphertext and shard health | Integrity + Availability | Software and Data Integrity Failures | app/routes/dashboard.py |
+| Repeatable verification of rate limiting, chunk-level tamper detection, and two-shard recovery | Integrity + Availability | Verification of existing controls | attacks/demo.py |
