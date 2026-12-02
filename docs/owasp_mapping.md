@@ -35,3 +35,5 @@
 | Verification names the exact bad entry and reason | Integrity | Logging and Monitoring Failures | app/security/ledger.py |
 | Signing keys encrypted at rest, unlocked in RAM only per session | Integrity | Cryptographic Failures | app/security/signing.py |
 | Serialised ledger writes (BEGIN IMMEDIATE) | Integrity | Insecure Design | app/security/ledger.py || Systematic 3-of-5 Reed-Solomon shards, per-shard verification, reconstruction and repair | Availability | Insecure Design | app/security/availability.py |
+| Two distinct approvals per download or handover, expiring single-use request | Confidentiality | Broken Access Control | app/routes/evidence.py |
+| Signed evidence metadata and atomic custody updates | Integrity | Software and Data Integrity Failures | app/routes/evidence.py |

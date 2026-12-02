@@ -45,19 +45,27 @@ def _ledger_root(hash_hexes):
 
 
 # ---------------------------------------------------------- dual-signed handover
-def handover_statement(case_id, frm, to, key_seq, sha256):
-    return b"custodylock-handover-v1|" + _canon([case_id, frm, to, key_seq, sha256]).encode()
+def handover_statement(case_id, frm, to, key_seq, sha256, evidence_id=None):
+    if evidence_id is not None:
+        fields = [evidence_id, case_id, frm, to, key_seq, sha256]
+        return b"custodylock-handover-v2|" + _canon(fields).encode()
+
+    # Earlier ledger entries and the Step 5 checks use this format.
+    fields = [case_id, frm, to, key_seq, sha256]
+    return b"custodylock-handover-v1|" + _canon(fields).encode()
 
 
-def sign_handover(priv, case_id, frm, to, key_seq, sha256):
-    """Called once by the sender and once by the receiver, on the SAME statement."""
-    return sign(priv, handover_statement(case_id, frm, to, key_seq, sha256)).hex()
+def sign_handover(priv, case_id, frm, to, key_seq, sha256, evidence_id=None):
+    statement = handover_statement(case_id, frm, to, key_seq, sha256, evidence_id)
+    return sign(priv, statement).hex()
 
 
 def _handover_ok(keys, case_id, p):
     try:
         frm, to = p["from"], p["to"]
-        stmt = handover_statement(case_id, frm, to, p["key_seq"], p["sha256"])
+        stmt = handover_statement(
+            case_id, frm, to, p["key_seq"], p["sha256"], p.get("evidence_id")
+        )
         return (frm != to
                 and verify_sig(keys[frm][0], stmt, _hex(p["sender_sig"]))
                 and verify_sig(keys[to][0], stmt, _hex(p["receiver_sig"])))
@@ -66,34 +74,46 @@ def _handover_ok(keys, case_id, p):
 
 
 # --------------------------------------------------------------------- append
-def append(conn, action, actor, actor_priv, case_id="", payload=None):
-    """Add one signed entry. A handover is refused unless BOTH parties signed.
-    BEGIN IMMEDIATE serialises writers so two requests cannot take the same seq.
-    Integrity | OWASP: Software and Data Integrity Failures."""
+def append(conn, action, actor, actor_priv, case_id="", payload=None, *, commit=True):
+    """Append a signed entry, optionally inside the caller's transaction."""
     payload = payload or {}
+
     if action == "handover" and not _handover_ok(_registered_keys(conn), case_id, payload):
         raise ValueError("handover must be signed by both sender and receiver")
+
     payload_str = _canon(payload)
     ts = int(time.time() * 1000)
-    if conn.in_transaction:
-        conn.commit()
-    conn.execute("BEGIN IMMEDIATE")
+
+    if commit:
+        if conn.in_transaction:
+            conn.commit()
+        conn.execute("BEGIN IMMEDIATE")
+    elif not conn.in_transaction:
+        raise ValueError("caller must start a transaction")
+
     try:
-        last = conn.execute("SELECT seq, entry_hash FROM ledger ORDER BY seq DESC LIMIT 1").fetchone()
+        last = conn.execute(
+            "SELECT seq, entry_hash FROM ledger ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
         seq = last["seq"] + 1 if last else 1
         prev = last["entry_hash"] if last else GENESIS
-        h = _entry_hash(seq, ts, case_id, action, actor, payload_str, prev)
-        sig = sign(actor_priv, bytes.fromhex(h)).hex()
-        conn.execute(
-            "INSERT INTO ledger (seq, ts, case_id, action, actor, payload, prev_hash, entry_hash, sig) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (seq, ts, case_id, action, actor, payload_str, prev, h, sig))
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    return {"seq": seq, "entry_hash": h}
+        entry_hash = _entry_hash(seq, ts, case_id, action, actor, payload_str, prev)
+        signature = sign(actor_priv, bytes.fromhex(entry_hash)).hex()
 
+        conn.execute(
+            "INSERT INTO ledger "
+            "(seq, ts, case_id, action, actor, payload, prev_hash, entry_hash, sig) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (seq, ts, case_id, action, actor, payload_str, prev, entry_hash, signature),
+        )
+        if commit:
+            conn.commit()
+    except Exception:
+        if commit:
+            conn.rollback()
+        raise
+
+    return {"seq": seq, "entry_hash": entry_hash}
 
 # ---------------------------------------------------------------- checkpoints
 def _cp_message(upto_seq, root):

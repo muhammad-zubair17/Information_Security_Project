@@ -42,6 +42,8 @@ def create_app(overrides=None):
 
     from .auth import bp as auth_bp
     app.register_blueprint(auth_bp)
+    from .routes.evidence import bp as evidence_bp
+    app.register_blueprint(evidence_bp)
 
     @app.route("/health")
     def health():

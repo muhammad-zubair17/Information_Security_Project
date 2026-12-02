@@ -2,6 +2,9 @@ import sqlite3
 from flask import current_app, g
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS used_evidence_requests (
+    nonce TEXT PRIMARY KEY NOT NULL
+);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 
 CREATE TABLE IF NOT EXISTS users (
@@ -61,12 +64,38 @@ CREATE TABLE IF NOT EXISTS checkpoints (
     supervisor  TEXT NOT NULL,
     sig         TEXT NOT NULL
 );
+-- One row per uploaded file. A case can contain multiple evidence items.
+CREATE TABLE IF NOT EXISTS evidence (
+    evidence_id            TEXT PRIMARY KEY NOT NULL,
+    case_id                TEXT NOT NULL,
+    original_name          TEXT NOT NULL,
+    uploaded_by            INTEGER NOT NULL REFERENCES users(id),
+    custodian_id           INTEGER NOT NULL REFERENCES users(id),
+    created_at_ms          INTEGER NOT NULL,
+    key_seq                INTEGER NOT NULL DEFAULT 0 CHECK (key_seq >= 0),
+    wrapped_key            BLOB NOT NULL,
+    plaintext_fingerprint  TEXT NOT NULL,
+    ciphertext_fingerprint TEXT NOT NULL,
+    storage_manifest       TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_case_id
+    ON evidence(case_id);
+
+-- Each official holds one encrypted share for this evidence item.
+CREATE TABLE IF NOT EXISTS evidence_shares (
+    evidence_id TEXT NOT NULL REFERENCES evidence(evidence_id),
+    official_id INTEGER NOT NULL REFERENCES users(id),
+    sealed_share BLOB NOT NULL,
+    PRIMARY KEY (evidence_id, official_id)
+);
 """
 
 
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(current_app.config["DATABASE"])
+        g.db.execute("PRAGMA foreign_keys = ON")
         g.db.row_factory = sqlite3.Row
     return g.db
 
