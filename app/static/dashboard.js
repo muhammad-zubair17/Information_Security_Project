@@ -77,6 +77,9 @@ function setUser(next) {
   items = [];
   clearRequest();
   clearReview();
+  $("requestError").hidden = true;
+  $("requestError").textContent = "";
+  $("incoming").removeAttribute("aria-invalid");
 
   for (const id of ["incoming", "receiver", "password"]) $(id).value = "";
   $("uploadForm").reset();
@@ -121,12 +124,26 @@ function selectionChanged() {
 
 async function loadItems() {
   if (!user || user.role === "admin") return;
-  const previous = $("items").value;
+
+  const previous = items.find(item => item.evidence_id === $("items").value);
   items = await (await api("/dashboard/items")).json();
+
   $("items").replaceChildren(...items.map(item =>
     new Option(`${item.case_id} — ${item.original_name}`, item.evidence_id)
   ));
-  if (items.some(item => item.evidence_id === previous)) $("items").value = previous;
+
+  const refreshed = previous &&
+    items.find(item => item.evidence_id === previous.evidence_id);
+
+  if (refreshed) $("items").value = refreshed.evidence_id;
+
+  // Keep the ticket and approvals while the same custody record is selected.
+  if (refreshed &&
+      refreshed.key_seq === previous.key_seq &&
+      refreshed.custodian === previous.custodian) {
+    return;
+  }
+
   selectionChanged();
 }
 
@@ -213,21 +230,67 @@ async function startRequest(kind) {
 
 action("startDownload", "click", () => startRequest("download"));
 action("startHandover", "click", () => startRequest("handover"));
-$("incoming").addEventListener("input", clearReview);
+$("incoming").addEventListener("input", () => {
+  clearReview();
+  $("requestError").hidden = true;
+  $("requestError").textContent = "";
+  $("incoming").removeAttribute("aria-invalid");
+});
 
 action("preview", "click", async () => {
   clearReview();
-  const packet = JSON.parse($("incoming").value);
-  const result = await (await api("/dashboard/request-preview", jsonPost(packet))).json();
-  reviewed = packet;
-  show("previewResult", [
-    `${result.action.toUpperCase()} · ${result.case_id} · ${result.filename}`,
-    `Evidence ID: ${result.evidence_id}`,
-    `Requested by: ${result.requested_by}`,
-    ...(result.receiver ? [`Transfer to: ${result.receiver}`] : [])
-  ].join("\n"));
-  $("approve").hidden = !result.can_approve;
-  $("accept").hidden = !result.can_accept;
+
+  const input = $("incoming");
+  const error = $("requestError");
+
+  function showRequestError(message) {
+    error.hidden = false;
+    error.textContent = message;
+    input.setAttribute("aria-invalid", "true");
+    input.focus();
+  }
+
+  const text = input.value.trim();
+  if (!text) {
+    showRequestError("Paste a request from the custodian first.");
+    return;
+  }
+
+  let packet;
+  try {
+    packet = JSON.parse(text);
+  } catch {
+    showRequestError("Copy the entire “Request to share” text and paste it here.");
+    return;
+  }
+
+  if (typeof packet?.evidence_id !== "string" || typeof packet?.ticket !== "string") {
+    showRequestError("Paste the custodian’s request here. Approval tokens go in “Returned approvals”.");
+    return;
+  }
+
+  try {
+    const response = await api("/dashboard/request-preview", jsonPost(packet));
+    const result = await response.json();
+
+    error.hidden = true;
+    error.textContent = "";
+    input.removeAttribute("aria-invalid");
+    reviewed = packet;
+
+    show("previewResult", [
+      `${result.action.toUpperCase()} · ${result.case_id} · ${result.filename}`,
+      `Evidence ID: ${result.evidence_id}`,
+      `Requested by: ${result.requested_by}`,
+      ...(result.receiver ? [`Transfer to: ${result.receiver}`] : [])
+    ].join("\n"));
+
+    $("approve").hidden = !result.can_approve;
+    $("accept").hidden = !result.can_accept;
+  } catch (err) {
+    if (user) showRequestError(err.message);
+    else status("Your session expired. Sign in again.", true);
+  }
 });
 
 async function approve(as) {

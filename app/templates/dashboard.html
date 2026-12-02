@@ -62,8 +62,10 @@
 
     <section id="approvePanel" hidden>
       <h2>Review a request</h2>
-      <label>Paste request <textarea id="incoming"></textarea></label>
-      <button id="preview">Review details</button>
+    <label>Paste request
+      <textarea id="incoming" aria-describedby="requestError"></textarea>
+    </label>
+    <p id="requestError" role="alert" hidden></p>      <button id="preview">Review details</button>
       <pre id="previewResult" hidden></pre>
       <div class="actions">
         <button id="approve" hidden>Approve as official</button>
